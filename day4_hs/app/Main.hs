@@ -9,7 +9,7 @@ part1 :: String -> Int
 part1 = sum . map smallestWidth . lines
   where
     smallestWidth line =
-      until (all same . transpose . flip chunksOf line) (1 +) 1
+      until (all same . transpose . flip chunksOf line) (+ 1) 1
     same = null . drop 1 . nub . filter (/= '?')
 
 main :: IO ()
