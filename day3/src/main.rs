@@ -1,6 +1,6 @@
-#![allow(unused)]
-use std::{collections::{BTreeSet, HashMap, HashSet}, fs::read_to_string};
+use std::{fs::read_to_string};
 
+#[allow(unused)]
 fn part2() {
     let f = read_to_string("input.txt").unwrap();
     let v: Vec<Vec<char>> = f.lines().map(|l| l.chars().collect()).collect();
@@ -11,10 +11,9 @@ fn part2() {
     inds.sort_by(|a, b| if a.0 == b.0 {a.1.cmp(&b.1)} else { a.0.cmp(&b.0) });
     let inds = inds;
     let n = v.len();
-    let m = v[0].len();
 
     for (i, p1) in inds.iter().enumerate() {
-        for (j, p2) in inds[i+1..].iter().enumerate() {
+        for p2 in &inds[i+1..] {
             let k1 = p2.0 - p1.0;
             if p2.1 <= p1.1 {
                 continue;
@@ -44,6 +43,7 @@ fn part2() {
     println!("{res}");
 }
 
+#[allow(unused)]
 fn part1_2() {
     let f = read_to_string("input.txt").unwrap();
     let v: Vec<Vec<char>> = f.lines().map(|l| l.chars().collect()).collect();
@@ -69,6 +69,7 @@ fn part1_2() {
     println!("{res}");
 }
 
+#[allow(unused)]
 fn part1_1() {
     let f = read_to_string("input.txt").unwrap();
     let v: Vec<Vec<char>> = f.lines().map(|l| l.chars().collect()).collect();
