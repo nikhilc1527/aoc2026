@@ -3,11 +3,10 @@ module Main where
 import Data.List.Split (splitOn)
 import Text.Printf (printf)
 import Control.Monad (replicateM)
-import Data.HashSet (HashSet, member, insert, empty)
 import qualified Data.HashSet as HS
+import Data.List (dropWhileEnd)
 
 data Op = Oct | Bksp | Arr Char Char | Mult Integer | Digit Integer | Div Integer
-  deriving (Show)
 
 parseOp :: String -> Op
 parseOp "[bksp]" = Bksp
@@ -32,19 +31,19 @@ perform = \case
     integer = read :: String -> Integer
     decimal f = show . f . integer
 
-findNums :: [Op] -> String -> HashSet String -> HashSet String
+findNums :: [Op] -> String -> HS.HashSet String -> HS.HashSet String
 findNums ops n s
-  | member n s || length n > 4 = s
-  | otherwise = foldr ((findNums ops) . flip perform n) (insert n s) ops
+  | HS.member n s || length n > 4 = s
+  | otherwise = foldr ((findNums ops) . flip perform n) (HS.insert n s) ops
 
 part2 :: [Op] -> Integer
-part2 ops = sum . HS.map read $ findNums ops "0" empty
+part2 ops = sum . HS.map read $ findNums ops "0" HS.empty
 
 part1 :: [Op] -> Integer
 part1 = sum . HS.fromList . map (read . foldr perform "0") . replicateM 3
 
 main :: IO ()
 main = do
-  ops <- map parseOp . splitOn " " . concat . lines <$> readFile "input.txt"
+  ops <- map parseOp . splitOn " " . dropWhileEnd (== '\n') <$> readFile "input.txt"
   print $ part1 ops
   print $ part2 ops
