@@ -1,0 +1,18 @@
+cabal-version: 3.14
+name: day5-hs
+version: 0.1.0.0
+build-type: Simple
+
+executable day5
+  main-is: Main.hs
+  hs-source-dirs: app
+  build-depends:
+    base,
+    ghc,
+    split,
+    unordered-containers
+
+  default-language: GHC2024
+  ghc-options:
+    -Wall
+    -Wextra
