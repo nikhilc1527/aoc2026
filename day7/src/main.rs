@@ -90,14 +90,14 @@ fn parse_input_p2(inp: &str) -> Vec<(String, Inp)> {
     res
 }
 
-struct Equation {
-    terms: Vec<(usize, f64)>,
+struct Equation<T> {
+    terms: Vec<(T, f64)>,
     rhs: Vector2<f64>
 }
 
 fn solve(
     num_points: usize,
-    equations: &[Equation],
+    equations: &[Equation<usize>],
 ) -> Option<Vec<Vector2<f64>>> {
     let m = equations.len();
 
@@ -123,125 +123,74 @@ fn solve(
 }
 
 fn part2(f: &str) {
-    let mut inps = parse_input_p2(f);
-    let mut inds: BiMap<&String, usize> = BiMap::new();
-    let mut eqs = Vec::new();
-    let mut i = 0;
-
-    let mut coords: HashMap<String, (f64, f64)> = HashMap::new();
-
-    {
-        let mut changed;
-        loop {
-            changed = false;
-            inps.retain(|(p, inp)| {
-                match &inp {
-                    &Inp::Loc(x, y) => {
-                        coords.insert(p.to_string(), (*x as f64, *y as f64));
-                        changed = true;
-                        return false;
-                    },
-                    &Inp::Rel(q, dx, dy) => {
-                        if let Some(&(x,y)) = coords.get(q) {
-                            coords.insert(p.to_string(), (x+*dx as f64, y+*dy as f64));
-                            changed = true;
-                            return false;
-                        }
-                        if let Some((x,y)) = coords.get(p) {
-                            coords.insert(q.to_string(), (x-*dx as f64, y-*dy as f64));
-                            changed = true;
-                            return false;
-                        }
-                    },
-                    &Inp::Bet(a, b) => {
-                        if let Some((ax, ay)) = coords.get(a) && let Some((bx, by)) = coords.get(b) {
-                            let px = (ax + bx) / 2.;
-                            let py = (ay + by) / 2.;
-                            coords.insert(p.to_string(), (px, py));
-                            changed = true;
-                            return false;
-                        }
-                        if let Some((px, py)) = coords.get(p) && let Some((ax, ay)) = coords.get(a) {
-                            let bx = ax - (ax - px) * 2.;
-                            let by = ay - (ay - py) * 2.;
-                            coords.insert(b.to_string(), (bx, by));
-                            changed = true;
-                            return false;
-                        }
-                        if let Some((px, py)) = coords.get(p) && let Some((bx, by)) = coords.get(b) {
-                            let ax = bx - (bx - px) * 2.;
-                            let ay = by - (by - py) * 2.;
-                            coords.insert(a.to_string(), (ax, ay));
-                            changed = true;
-                            return false;
-                        }
-                    }
-                }
-                true
-            });
-            if !changed {
-                break;
-            }
-        }
-    }
-
-    let mut get_ind = |k| {
-        if !inds.contains_left(k) {
-            inds.insert(k, i);
-            i += 1;
-        }
-        *inds.get_by_left(k).unwrap()
-    };
-
-    // for (p, (x, y)) in &coords {
-    //     let ip = get_ind(p);
-    //     eqs.push(Equation { terms: Vec::from([(ip, 1.)]), rhs: Vector2::new(*x as f64, *y as f64) });
-    // }
-
-    for (p, inp) in &inps {
-        match inp {
-            // Inp::Loc(x, y) => {
-            //     eqs.push(Equation {
-            //         terms: Vec::from([(ip, 1.)]),
-            //         rhs: Vector2::new(*x as f64, *y as f64)
-            //     });
-            // }
-            Inp::Rel(q, dx, dy) => {
-                // p - q = (dx, dy)
-                let mut terms = Vec::with_capacity(2);
-                let mut rhs = Vector2::new(*dx as f64, *dy as f64);
-                for (point, coefficient) in [(p, 1.), (q, -1.)] {
-                    if let Some(&(x, y)) = coords.get(point) {
-                        rhs -= coefficient * Vector2::new(x, y);
-                    } else {
-                        terms.push((get_ind(point), coefficient));
-                    }
-                }
-                if !terms.is_empty() {
-                    eqs.push(Equation { terms, rhs });
-                }
+    let clues = parse_input_p2(f);
+    let mut equations: Vec<_> = clues
+        .iter()
+        .map(|(p, clue)| match clue {
+            Inp::Loc(x, y) => Equation {
+                terms: vec![(p, 1.)],
+                rhs: Vector2::new(*x as f64, *y as f64),
             },
-            Inp::Bet(q, r) => {
-                // q + r - 2p = 0
-                let mut terms = Vec::with_capacity(3);
-                let mut rhs = Vector2::zeros();
-                for (point, coefficient) in [(q, 1.), (r, 1.), (p, -2.)] {
-                    if let Some(&(x, y)) = coords.get(point) {
-                        rhs -= coefficient * Vector2::new(x, y);
-                    } else {
-                        terms.push((get_ind(point), coefficient));
-                    }
+            Inp::Rel(q, dx, dy) => Equation {
+                terms: vec![(p, 1.), (q, -1.)],
+                rhs: Vector2::new(*dx as f64, *dy as f64),
+            },
+            Inp::Bet(q, r) => Equation {
+                terms: vec![(q, 1.), (r, 1.), (p, -2.)],
+                rhs: Vector2::zeros(),
+            },
+        })
+        .collect();
+
+    let mut coords = HashMap::new();
+    loop {
+        let previous_len = equations.len();
+        equations.retain_mut(|eq| {
+            eq.terms.retain(|(point, coefficient)| {
+                if let Some(&value) = coords.get(point) {
+                    eq.rhs -= *coefficient * value;
+                    false
+                } else {
+                    true
                 }
-                if !terms.is_empty() {
-                    eqs.push(Equation { terms, rhs });
+            });
+            match eq.terms.as_slice() {
+                [] => false,
+                &[(point, coefficient)] => {
+                    coords.insert(point, eq.rhs / coefficient);
+                    false
                 }
+                _ => true,
             }
-            _ => unreachable!()
+        });
+        if equations.len() == previous_len {
+            break;
         }
     }
 
-    let res = solve(inds.len(), &eqs).expect("could not solve eqs");
+    let mut inds = BiMap::new();
+    let mut get_ind = |point| {
+        if let Some(&index) = inds.get_by_left(point) {
+            index
+        } else {
+            let index = inds.len();
+            inds.insert(point, index);
+            index
+        }
+    };
+    let equations: Vec<_> = equations
+        .into_iter()
+        .map(|eq| Equation {
+            terms: eq
+                .terms
+                .into_iter()
+                .map(|(point, coefficient)| (get_ind(point), coefficient))
+                .collect(),
+            rhs: eq.rhs,
+        })
+        .collect();
 
+    let res = solve(inds.len(), &equations).expect("could not solve eqs");
     let sx = *inds.get_by_left(&"X".to_string()).unwrap();
     let x = res[sx][0].round();
     let y = res[sx][1].round();
