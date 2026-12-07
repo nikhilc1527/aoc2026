@@ -1,0 +1,9 @@
+[package]
+name = "day7"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bimap = "0.6.3"
+defaultmap = "0.7.0"
+nalgebra = "0.35.0"
