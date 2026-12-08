@@ -33,7 +33,7 @@ fn part1(input: &Input) {
     println!("{res}");
 }
 
-// solving n(n+1)/2 >= k ==> k >= (sqrt(1+8k)-1)/2
+// solving n(n+1)/2 >= k ==> n >= (sqrt(1+8k)-1)/2
 fn row(k: usize) -> usize {
     ((f64::sqrt((k as f64)*8.+1.)-1.)/2.).ceil() as usize
 }
