@@ -1,7 +1,6 @@
-use std::{fmt::{Debug, Formatter}, fs::read_to_string};
+use std::{collections::VecDeque, fmt::{Debug}, fs::read_to_string};
 
 use St::*;
-use itertools::Itertools;
 
 fn parse_input(f: &str) -> Vec<Vec<u8>> {
     f.lines().map(|l| l.as_bytes().iter().map(|x| *x).collect()).collect()
@@ -122,82 +121,98 @@ fn part1(mut grid: Vec<Vec<u8>>) {
         dirs[n][j+1].d = Cant;
     }
 
-    loop {
+    let mut queue = VecDeque::new();
+    for (i, r) in grid.iter().enumerate() {
+        for (j, c) in r.iter().enumerate() {
+            if *c == b'.' {
+                queue.push_back((i, j));
+            }
+        }
+    }
+
+    while let Some((i, j)) = queue.pop_front() {
+        if grid[i][j] != b'.' {
+            continue;
+        }
         let mut changed = false;
 
-        for i in 0..n {
-            for j in 0..m {
-                if grid[i][j] != b'.' {
-                    continue;
-                }
-                let [x,y,z] = dirs.get_disjoint_mut([i,i+1,i+2]).unwrap();
-                let u = &mut x[j+1];
-                let [l, c, r] = y.get_disjoint_mut([j,j+1,j+2]).unwrap();
-                let d = &mut z[j+1];
-                let cnt_a = c.count_able();
-                let cnt_n = c.count_need();
+        let [x,y,z] = dirs.get_disjoint_mut([i,i+1,i+2]).unwrap();
+        let u = &mut x[j+1];
+        let [l, c, r] = y.get_disjoint_mut([j,j+1,j+2]).unwrap();
+        let d = &mut z[j+1];
+        let cnt_a = c.count_able();
+        let cnt_n = c.count_need();
 
-                if cnt_n == 2 || cnt_a == 2 || (cnt_n == 1 && cnt_a == 1) {
-                    if (matches!((c.u, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.l), (Able, Able)))
-                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.l), (Need, Able) | (Able, Need))) {
-                        grid[i][j] = b'J';
-                        u.d = Need;
-                        l.r = Need;
-                        r.l = Cant;
-                        d.u = Cant;
-                        changed = true;
-                    }
-                    else if (matches!((c.u, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.r), (Able, Able)))
-                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.r), (Need, Able) | (Able, Need))) {
-                        grid[i][j] = b'L';
-                        u.d = Need;
-                        r.l = Need;
-                        l.r = Cant;
-                        d.u = Cant;
-                        changed = true;
-                    }
-                    else if (matches!((c.d, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.l), (Able, Able)))
-                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.d, c.l), (Need, Able) | (Able, Need))) {
-                        grid[i][j] = b'7';
-                        d.u = Need;
-                        l.r = Need;
-                        r.l = Cant;
-                        u.d = Cant;
-                        changed = true;
-                    }
-                    else if (matches!((c.d, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.r), (Able, Able)))
-                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.d, c.r), (Need, Able) | (Able, Need))) {
-                        grid[i][j] = b'F';
-                        d.u = Need;
-                        r.l = Need;
-                        l.r = Cant;
-                        u.d = Cant;
-                        changed = true;
-                    }
-                    else if (matches!((c.u, c.d), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.d), (Able, Able)))
-                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.d), (Need, Able) | (Able, Need))) {
-                        grid[i][j] = b'|';
-                        d.u = Need;
-                        u.d = Need;
-                        r.l = Cant;
-                        l.r = Cant;
-                        changed = true;
-                    }
-                    else if (matches!((c.r, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.r, c.l), (Able, Able)))
-                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.r, c.l), (Need, Able) | (Able, Need))) {
-                        grid[i][j] = b'-';
-                        r.l = Need;
-                        l.r = Need;
-                        d.u = Cant;
-                        u.d = Cant;
-                        changed = true;
-                    }
-                }
+        if cnt_n == 2 || cnt_a == 2 || (cnt_n == 1 && cnt_a == 1) {
+            if (matches!((c.u, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.l), (Able, Able)))
+                || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.l), (Need, Able) | (Able, Need))) {
+                grid[i][j] = b'J';
+                u.d = Need;
+                l.r = Need;
+                r.l = Cant;
+                d.u = Cant;
+                changed = true;
+            }
+            else if (matches!((c.u, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.r), (Able, Able)))
+                || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.r), (Need, Able) | (Able, Need))) {
+                grid[i][j] = b'L';
+                u.d = Need;
+                r.l = Need;
+                l.r = Cant;
+                d.u = Cant;
+                changed = true;
+            }
+            else if (matches!((c.d, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.l), (Able, Able)))
+                || (cnt_n == 1 && cnt_a == 1 && matches!((c.d, c.l), (Need, Able) | (Able, Need))) {
+                grid[i][j] = b'7';
+                d.u = Need;
+                l.r = Need;
+                r.l = Cant;
+                u.d = Cant;
+                changed = true;
+            }
+            else if (matches!((c.d, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.r), (Able, Able)))
+                || (cnt_n == 1 && cnt_a == 1 && matches!((c.d, c.r), (Need, Able) | (Able, Need))) {
+                grid[i][j] = b'F';
+                d.u = Need;
+                r.l = Need;
+                l.r = Cant;
+                u.d = Cant;
+                changed = true;
+            }
+            else if (matches!((c.u, c.d), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.d), (Able, Able)))
+                || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.d), (Need, Able) | (Able, Need))) {
+                grid[i][j] = b'|';
+                d.u = Need;
+                u.d = Need;
+                r.l = Cant;
+                l.r = Cant;
+                changed = true;
+            }
+            else if (matches!((c.r, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.r, c.l), (Able, Able)))
+                || (cnt_n == 1 && cnt_a == 1 && matches!((c.r, c.l), (Need, Able) | (Able, Need))) {
+                grid[i][j] = b'-';
+                r.l = Need;
+                l.r = Need;
+                d.u = Cant;
+                u.d = Cant;
+                changed = true;
             }
         }
 
-        if !changed {
-            break;
+        if changed {
+            if i > 0 && grid[i - 1][j] == b'.' {
+                queue.push_back((i - 1, j));
+            }
+            if i + 1 < n && grid[i + 1][j] == b'.' {
+                queue.push_back((i + 1, j));
+            }
+            if j > 0 && grid[i][j - 1] == b'.' {
+                queue.push_back((i, j - 1));
+            }
+            if j + 1 < m && grid[i][j + 1] == b'.' {
+                queue.push_back((i, j + 1));
+            }
         }
     }
 
