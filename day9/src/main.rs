@@ -35,6 +35,24 @@ impl Dirs {
     }
 }
 
+fn get_score(grid: &Vec<Vec<u8>>) -> usize {
+    let mut res = 0;
+    for (i, r) in grid.iter().enumerate() {
+        for (j, c) in r.iter().enumerate() {
+            res += (1 + i + j*1000) * (match *c {
+                b'|' => 2,
+                b'-' => 3,
+                b'F' => 5,
+                b'7' => 7,
+                b'L' => 11,
+                b'J' => 13,
+                _ => 0
+            });
+        }
+    }
+    res
+}
+
 fn part1(mut grid: Vec<Vec<u8>>) {
     let n = grid.len();
     let m = grid[0].len();
@@ -104,8 +122,6 @@ fn part1(mut grid: Vec<Vec<u8>>) {
         dirs[n][j+1].d = Cant;
     }
 
-    println!("chure");
-
     loop {
         let mut changed = false;
 
@@ -121,8 +137,9 @@ fn part1(mut grid: Vec<Vec<u8>>) {
                 let cnt_a = c.count_able();
                 let cnt_n = c.count_need();
 
-                if cnt_n == 2 || cnt_a == 2 {
-                    if (matches!((c.u, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.l), (Able, Able))) {
+                if cnt_n == 2 || cnt_a == 2 || (cnt_n == 1 && cnt_a == 1) {
+                    if (matches!((c.u, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.l), (Able, Able)))
+                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.l), (Need, Able) | (Able, Need))) {
                         grid[i][j] = b'J';
                         u.d = Need;
                         l.r = Need;
@@ -130,7 +147,8 @@ fn part1(mut grid: Vec<Vec<u8>>) {
                         d.u = Cant;
                         changed = true;
                     }
-                    else if (matches!((c.u, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.r), (Able, Able))) {
+                    else if (matches!((c.u, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.r), (Able, Able)))
+                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.r), (Need, Able) | (Able, Need))) {
                         grid[i][j] = b'L';
                         u.d = Need;
                         r.l = Need;
@@ -138,7 +156,8 @@ fn part1(mut grid: Vec<Vec<u8>>) {
                         d.u = Cant;
                         changed = true;
                     }
-                    else if (matches!((c.d, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.l), (Able, Able))) {
+                    else if (matches!((c.d, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.l), (Able, Able)))
+                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.d, c.l), (Need, Able) | (Able, Need))) {
                         grid[i][j] = b'7';
                         d.u = Need;
                         l.r = Need;
@@ -146,7 +165,8 @@ fn part1(mut grid: Vec<Vec<u8>>) {
                         u.d = Cant;
                         changed = true;
                     }
-                    else if (matches!((c.d, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.r), (Able, Able))) {
+                    else if (matches!((c.d, c.r), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.d, c.r), (Able, Able)))
+                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.d, c.r), (Need, Able) | (Able, Need))) {
                         grid[i][j] = b'F';
                         d.u = Need;
                         r.l = Need;
@@ -154,7 +174,8 @@ fn part1(mut grid: Vec<Vec<u8>>) {
                         u.d = Cant;
                         changed = true;
                     }
-                    else if (matches!((c.u, c.d), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.d), (Able, Able))) {
+                    else if (matches!((c.u, c.d), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.u, c.d), (Able, Able)))
+                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.u, c.d), (Need, Able) | (Able, Need))) {
                         grid[i][j] = b'|';
                         d.u = Need;
                         u.d = Need;
@@ -162,7 +183,8 @@ fn part1(mut grid: Vec<Vec<u8>>) {
                         l.r = Cant;
                         changed = true;
                     }
-                    else if (matches!((c.r, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.r, c.l), (Able, Able))) {
+                    else if (matches!((c.r, c.l), (Need, Need))) || (cnt_a == 2 && cnt_n == 0 && matches!((c.r, c.l), (Able, Able)))
+                        || (cnt_n == 1 && cnt_a == 1 && matches!((c.r, c.l), (Need, Able) | (Able, Need))) {
                         grid[i][j] = b'-';
                         r.l = Need;
                         l.r = Need;
@@ -176,13 +198,15 @@ fn part1(mut grid: Vec<Vec<u8>>) {
 
         if !changed {
             break;
-        } else {
-            println!("made changes");
         }
     }
 
-    let s = grid.iter().map(|v| v.iter().map(|&c| c as char).collect::<String>()).intersperse("\n".to_string()).collect::<String>();
-    println!("{s}");
+    // let s = grid.iter().map(|v| v.iter().map(|&c| c as char).collect::<String>()).intersperse("\n".to_string()).collect::<String>();
+    // println!("{s}");
+
+    let score = get_score(&grid);
+
+    println!("{score}");
 
     // for i in 0..n {
     //     for j in 0..m {
@@ -192,7 +216,7 @@ fn part1(mut grid: Vec<Vec<u8>>) {
 }
 
 fn main() {
-    let f = read_to_string("sample3.txt").unwrap();
+    let f = read_to_string("input.txt").unwrap();
 //     let f =
 // r"...
 // .#.
