@@ -94,23 +94,32 @@ fn part1(rooms: &Vec<Vec<Vec<Cell>>>) {
 // }
 
 #[derive(Eq, PartialEq)]
-struct State<'a> {
-    robs: Vec<(usize, usize)>,
+struct State {
+    robs: [u16; 12],
     dist: usize,
-    mins: &'a Vec<Vec<usize>>,
+    score: usize,
 }
 
-impl PartialOrd for State<'_> {
+impl PartialOrd for State {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl Ord for State<'_> {
+impl Ord for State {
     fn cmp(&self, other: &Self) -> Ordering {
-        let x = self.dist + self.robs.iter().map(|&(i, j)| self.mins[i][j]).max().unwrap();
-        let y = other.dist + other.robs.iter().map(|&(i, j)| other.mins[i][j]).max().unwrap();
-        y.cmp(&x)
+        other.score.cmp(&self.score)
+            .then_with(|| self.dist.cmp(&other.dist))
+            .then_with(|| self.robs.cmp(&other.robs))
+    }
+}
+
+impl State {
+    fn new(robs: [u16; 12], dist: usize, mins: &[usize]) -> Self {
+        let score = dist + robs.iter().map(|&id| mins[id as usize]).max().unwrap();
+        Self {
+            robs, dist, score
+        }
     }
 }
 
@@ -118,84 +127,71 @@ fn part2_room(room: &Vec<Vec<Cell>>) -> usize {
     let n = room.len();
     let m = room[0].len();
 
-    let mins = find_mins(room);
-    // for i in 0..n {
-    //     for j in 0..m {
-    //         if mins[i][j] == usize::MAX {
-    //             print!("   ");
-    //         } else {
-    //             print!("{:3}", mins[i][j]);
-    //         }
-    //     }
-    //     println!();
-    // }
-    // println!();
-
-    // let mut cc = vec![vec![0, m]; n];
-    // let mut vis = HashSet::new();
-    // for i in 0..n {
-    //     for j in 0..m {
-    //         let x = fill_cc(&mut cc, &mut vis, room, i, j);
-    //         if x > 0 {
-    //             print!("{},", x);
-    //         }
-    //     }
-    // }
-    // println!();
-
+    assert!(n * m - 1 <= u16::MAX as usize);
+    let mut mins: Vec<usize> = find_mins(room).into_iter().flatten().collect();
+    mins[0] = 0; // The top-left wall is the padding ID.
     let dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-    let apply_dir = |v: &Vec<(usize, usize)>, dir: &[i32]| {
-        let dx = dir[0];
-        let dy = dir[1];
-        let mut res = Vec::new();
-        for &(x, y) in v {
-            let newx = ((x as i32) + dx) as usize;
-            let newy = ((y as i32) + dy) as usize;
-            if matches!(room[newx][newy], Crys) {
-                res.push((x, y));
-            } else {
-                res.push((newx, newy));
+    let mut next = vec![[0u16; 4]; n * m];
+    let mut robs = [0; 12];
+    let mut shels = [0; 12];
+    let mut nrobs = 0;
+    let mut nshels = 0;
+
+    for i in 0..n {
+        for j in 0..m {
+            let id = (i * m + j) as u16;
+            match room[i][j] {
+                Crys => continue,
+                Rob => {
+                    robs[nrobs] = id;
+                    nrobs += 1;
+                }
+                Shel => {
+                    shels[nshels] = id;
+                    nshels += 1;
+                }
+                Path => {}
             }
+
+            for (d, [dx, dy]) in dirs.iter().copied().enumerate() {
+                let newx = i.checked_add_signed(dx).unwrap();
+                let newy = j.checked_add_signed(dy).unwrap();
+                next[id as usize][d] = if matches!(room[newx][newy], Crys) {
+                    id
+                } else {
+                    (newx * m + newy) as u16
+                };
+            }
+        }
+    }
+
+    let apply_dir = |v: &[u16; 12], d: usize| {
+        let mut res = *v;
+        for id in &mut res[..nrobs] {
+            *id = next[*id as usize][d];
         }
         res
     };
 
-    let robs: Vec<(usize, usize)> = (0..n).map(|i| {
-        (0..m).filter_map(move |j| {
-            if matches!(room[i][j], Rob) {
-                Some((i, j))
-            } else {
-                None
-            }
-        })
-    }).flatten().collect();
-    let shels: Vec<(usize, usize)> = (0..n).map(|i| {
-        (0..m).filter_map(move |j| {
-            if matches!(room[i][j], Shel) {
-                Some((i, j))
-            } else {
-                None
-            }
-        })
-    }).flatten().collect();
-
-    let mut vis: HashMap<Vec<(usize, usize)>, usize> = HashMap::new();
+    let mut vis: HashMap<[u16; 12], usize> = HashMap::new();
 
     let mut q: BinaryHeap<State> = BinaryHeap::new();
-    q.push(State {robs, dist: 0, mins: &mins});
+    q.push(State::new(robs, 0, &mins));
 
     while let Some(x) = q.pop() {
         if vis.contains_key(&x.robs) {
             continue;
         }
-        vis.insert(x.robs.clone(), x.dist);
-        if x.robs == shels {
+        vis.insert(x.robs, x.dist);
+        if &x.robs[..nrobs] == &shels[..nshels] {
             break;
         }
 
-        for d in dirs {
-            let new_robs = apply_dir(&x.robs, &d);
-            q.push(State {robs: new_robs, dist: x.dist + 1, mins: &mins});
+        for d in 0..dirs.len() {
+            let new_robs = apply_dir(&x.robs, d);
+            if !vis.contains_key(&new_robs) {
+                q.push(State::new(new_robs, x.dist + 1, &mins));
+            }
         }
     }
 
