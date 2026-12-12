@@ -30,14 +30,14 @@ fn parse_input(f: &str) -> HashMap<u8, Room>{
         let name = f[i].as_bytes()[6];
         let mut j = i+2;
         let mut rec: Vec<Vec<u8>> = Vec::new();
-        while f[j] != "" {
+        while !f[j].is_empty() {
             rec.push(f[j].as_bytes().to_vec());
             j += 1;
         }
         j += 1;
 
         let mut mun: Vec<Vec<u8>> = Vec::new();
-        while j < f.len() && f[j] != "" {
+        while j < f.len() && !f[j].is_empty() {
             mun.push(f[j].as_bytes().to_vec());
             j += 1;
         }
@@ -52,14 +52,14 @@ fn parse_input(f: &str) -> HashMap<u8, Room>{
 fn apply_dir(x: i64, y: i64, dir: usize) -> Option<(i64, i64)> {
     let newx = x + DIRS[dir].x;
     let newy = y + DIRS[dir].y;
-    if newx >= 0 && newx < N && newy >= 0 && newy < N {
+    if (0..N).contains(&newx) && (0..N).contains(&newy) {
         Some((newx, newy))
     } else {
         None
     }
 }
 
-fn solve_mun(mun: &Vec<Vec<u8>>) -> Vec<Vec<usize>> {
+fn solve_mun(mun: &[Vec<u8>]) -> Vec<Vec<usize>> {
     let mut res = vec![vec![usize::MAX; 4]; 4];
 
     for d in 0..4 {
@@ -145,13 +145,10 @@ fn solve_rec(
                 }
             }
 
-            for ds in 0..4 {
-                if let Some((x2, y2)) = apply_dir(st.x, st.y, ds) {
-                    let cross = crossings[ds];
-                    if cross < usize::MAX {
-                        let newdist = st.dist.0 + cross + 1;
-                        q.push(St { dist: Reverse(newdist), x: x2, y: y2, side: 3-ds });
-                    }
+            for (ds, &cross) in crossings.iter().enumerate() {
+                if let Some((x2, y2)) = apply_dir(st.x, st.y, ds) && cross < usize::MAX {
+                    let newdist = st.dist.0 + cross + 1;
+                    q.push(St { dist: Reverse(newdist), x: x2, y: y2, side: 3-ds });
                 }
             }
         }
