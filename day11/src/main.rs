@@ -1,4 +1,4 @@
-use std::{collections::{HashSet}, fs::read_to_string};
+use std::{fs::read_to_string};
 
 use Op::{Minus, Plus};
 
@@ -76,7 +76,6 @@ fn apply_instr(instr: &Instr, acc: i64) -> i64 {
     }
 }
 
-#[allow(unused)]
 fn part1(instrs: &[Instr]) {
     let mut acc = 2026;
     for instr in instrs {
@@ -123,116 +122,103 @@ fn undo_instr(instr: &Instr, n: i64) -> Vec<i64> {
     }
 }
 
-// fn find_locs(instrs: &[Instr], vis: &mut HashSet<(i64, usize)>, n: i64, i: usize, res: &mut HashSet<i64>) {
-//     if vis.contains(&(n, i)) {
-//         return;
-//     }
-//     vis.insert((n, i));
-//     println!("{n},{i}");
-//     if i == 0 {
-//         res.insert(n);
-//         return;
-//         // return HashSet::from([n]);
-//     }
-//     let nexts = undo_instr(&instrs[i], n);
-//     for next in nexts {
-//         find_locs(instrs, vis, next, i-1, res);
-//     }
-// }
-// fn find_locs(instrs: &[Instr], vis: &mut HashSet<(i64, usize)>, n: i64, i: usize, res: &mut HashSet<i64>) {
-//     if vis.contains(&(n, i)) {
-//         return;
-//     }
-//     vis.insert((n, i));
-//     println!("{n},{i}");
-//     if i == 0 {
-//         res.insert(n);
-//         return;
-//         // return HashSet::from([n]);
-//     }
-//     match &instrs[i].cond {
-//         None => {
-//             match instrs[i].op {
-//                 Plus => {
-//                     find_locs(instrs, vis, n-instrs[i].amt, i-1, res);
-//                     return;
-//                 },
-//                 Minus => {
-//                     find_locs(instrs, vis, instrs[i].amt - n, i-1, res);
-//                     return;
-//                 }
-//             }
-//         },
-//         Some(cond) => {
-//             let new_x = match instrs[i].op {
-//                 Plus => {
-//                     n - instrs[i].amt
-//                 },
-//                 Minus => {
-//                     instrs[i].amt - n
-//                 }
-//             };
-//             if (cond.lt && !(new_x < cond.amt)) || (!cond.lt && !(new_x > cond.amt)) {
+fn undo_range(instr: &Instr, r: [i64; 2]) -> Vec<[i64; 2]> {
+    match &instr.cond {
+        None => {
+            let a = undo_instr(instr, r[0]);
+            assert!(a.len() == 1);
+            let a = a[0];
+            let b = undo_instr(instr, r[1]);
+            assert!(b.len() == 1);
+            let b = b[0];
 
-//             } else {
-//                 find_locs(instrs, vis, new_x, i-1, res)
-//             }
+            return vec![[i64::min(a, b), i64::max(a, b)]];
+        },
+        Some(cond) => {
+            let mut res = Vec::new();
 
-//             if (cond.lt && !(n < cond.amt)) || (!cond.lt && !(n > cond.amt)) {
-//                 find_locs(instrs, vis, n, i-1, res)
-//             } else {
+            let mut new = instr.clone();
+            new.cond = None;
 
-//             }
-//         }
-//     }
-// }
+            let a = undo_instr(&new, r[0]);
+            assert!(a.len() == 1);
+            let a = a[0];
+            let b = undo_instr(&new, r[1]);
+            assert!(b.len() == 1);
+            let b = b[0];
 
-fn part2(instrs: &[Instr]) {
-    // let nums = [412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447,
-    //     448, 449, 450, 455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477,
-    //     478, 481, 486, 489, 490, 495, 496, 497, 498, 503, 504, 507];
-    // for &n in &nums {
-    //     let mut acc = n;
-    //     for instr in instrs {
-    //         acc = apply_instr(instr, acc);
-    //         print!("{acc:4},");
-    //     }
-    //     println!();
-    // }
+            let clip_range = |x, y| {
+                if cond.lt {
+                    if x >= cond.amt {
+                        return None;
+                    } else {
+                        return Some((x, i64::min(cond.amt-1, y)));
+                    }
+                } else {
+                    if y <= cond.amt {
+                        return None;
+                    } else {
+                        return Some((i64::max(cond.amt+1, x), y));
+                    }
+                }
+            };
 
-    // let mut vis = HashSet::new();
-    // let mut new_instrs = vec![Instr {op: Minus, amt: 0, cond: None}];
-    // new_instrs.extend_from_slice(instrs);
-    // let mut res = HashSet::new();
-    // find_locs(&new_instrs, &mut vis, 2026, new_instrs.len()-1, &mut res);
-    // let mut res_sorted: Vec<_> = res.iter().collect();
-    // res_sorted.sort();
-    // println!("{:?}", res_sorted);
-    // println!("{:?}", res_sorted.len());
-    // println!("{:?}", nums);
-
-    // let mut lev = vec![2026];
-    let mut lev = HashSet::from([2026]);
-    for i in (0..instrs.len()).rev() {
-        let mut nex = HashSet::new();
-        for &n in &lev {
-            let nexts = undo_instr(&instrs[i], n);
-            nex.extend(&nexts);
-            println!("{n}{} -> {:?}", instrs[i].cond.clone().map(|_| 't').unwrap_or('f'), nexts);
-        }
-        lev = nex;
-        println!("{}: {}", i, lev.len());
-        if i == instrs.len() - 40 {
-            break;
+            if let Some((x, y)) = clip_range(i64::min(a, b), i64::max(a, b)) {
+                res.push([x, y]);
+            }
+            if cond.lt {
+                if r[1] >= cond.amt {
+                    res.push([i64::max(r[0], cond.amt), r[1]]);
+                }
+            } else {
+                if r[0] <= cond.amt {
+                    res.push([r[0], i64::min(r[1], cond.amt)]);
+                }
+            }
+            return res;
         }
     }
-    println!("{}", lev.len());
+}
+
+fn merge_ranges(x: &mut Vec<[i64; 2]>) {
+    // x sorted
+    let mut i = 0;
+    let mut y = Vec::new();
+    while i < x.len() {
+        if i == x.len() - 1 {
+            y.push(x[i]);
+        } else {
+            if x[i][1] >= x[i+1][0]-1 {
+                x[i+1] = [x[i][0], i64::max(x[i][1], x[i + 1][1])];
+            } else {
+                y.push(x[i]);
+            }
+        }
+        i += 1;
+    }
+    *x = y;
+}
+
+fn part2(instrs: &[Instr]) {
+    let mut rs: Vec<[i64; 2]> = Vec::new();
+    rs.push([2026, 2026]);
+    for i in (0..instrs.len()).rev() {
+        let mut x = Vec::new();
+        for r in &rs {
+            let n = undo_range(&instrs[i], *r);
+            x.extend(n);
+        }
+        x.sort();
+        merge_ranges(&mut x);
+        rs = x;
+    }
+    let res: i64 = rs.iter().map(|[x, y]| y-x+1).sum();
+    println!("{res}");
 }
 
 fn main() {
-    // let f = read_to_string("sample.txt").unwrap();
     let f = read_to_string("input.txt").unwrap();
     let instrs = parse_input(&f);
-    // part1(&instrs);
+    part1(&instrs);
     part2(&instrs);
 }
