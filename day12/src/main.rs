@@ -1,4 +1,8 @@
-use std::{cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, fs::read_to_string};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap, VecDeque},
+    fs::read_to_string,
+};
 
 #[derive(Debug)]
 struct Room {
@@ -8,19 +12,19 @@ struct Room {
 
 #[derive(Debug, Eq, PartialEq)]
 struct Pt {
-    x: i64,
-    y: i64,
+    x: usize,
+    y: usize,
 }
 
-const DIRS:  [Pt; 4] = [Pt {x: -1, y: 0}, Pt {x: 0, y: -1}, Pt {x: 0, y: 1}, Pt {x: 1, y: 0}];
+const DIRS: [(isize, isize); 4] = [(-1, 0), (0, -1), (0, 1), (1, 0)];
 const SIDES: [Pt; 4] = [
-    Pt {x: 0, y: N/2},
-    Pt {x: N/2, y: 0},
-    Pt {x: N/2, y: N-1},
-    Pt {x: N-1, y: N/2},
+    Pt { x: 0, y: N / 2 },
+    Pt { x: N / 2, y: 0 },
+    Pt { x: N / 2, y: N - 1 },
+    Pt { x: N - 1, y: N / 2 },
 ];
 
-fn parse_input(f: &str) -> HashMap<u8, Room>{
+fn parse_input(f: &str) -> HashMap<u8, Room> {
     let mut res = HashMap::new();
 
     let f: Vec<&str> = f.lines().collect();
@@ -28,7 +32,7 @@ fn parse_input(f: &str) -> HashMap<u8, Room>{
     let mut i = 0;
     while i < f.len() {
         let name = f[i].as_bytes()[6];
-        let mut j = i+2;
+        let mut j = i + 2;
         let mut rec: Vec<Vec<u8>> = Vec::new();
         while !f[j].is_empty() {
             rec.push(f[j].as_bytes().to_vec());
@@ -41,22 +45,19 @@ fn parse_input(f: &str) -> HashMap<u8, Room>{
             mun.push(f[j].as_bytes().to_vec());
             j += 1;
         }
-        j += 2;
-        i = j;
-        res.insert(name, Room {rec, mun});
+
+        i = j + 2;
+        res.insert(name, Room { rec, mun });
     }
 
     res
 }
 
-fn apply_dir(x: i64, y: i64, dir: usize) -> Option<(i64, i64)> {
-    let newx = x + DIRS[dir].x;
-    let newy = y + DIRS[dir].y;
-    if (0..N).contains(&newx) && (0..N).contains(&newy) {
-        Some((newx, newy))
-    } else {
-        None
-    }
+fn apply_dir(x: usize, y: usize, dir: usize) -> Option<(usize, usize)> {
+    let (dx, dy) = DIRS[dir];
+    let x = x.checked_add_signed(dx)?;
+    let y = y.checked_add_signed(dy)?;
+    (x < N && y < N).then_some((x, y))
 }
 
 fn solve_mun(mun: &[Vec<u8>]) -> Vec<Vec<usize>> {
@@ -64,26 +65,28 @@ fn solve_mun(mun: &[Vec<u8>]) -> Vec<Vec<usize>> {
 
     for d in 0..4 {
         let mut q = VecDeque::new();
-        let mut seen = vec![vec![false; N as usize]; N as usize];
+        let mut seen = vec![vec![false; N]; N];
         q.push_back((SIDES[d].x, SIDES[d].y, 0));
 
         while let Some((x, y, dist)) = q.pop_front() {
-            if mun[y as usize][x as usize] == b'#' {
+            if mun[y][x] == b'#' {
                 continue;
             }
-            if seen[x as usize][y as usize] {
+            if seen[x][y] {
                 continue;
             }
-            seen[x as usize][y as usize] = true;
+            seen[x][y] = true;
 
-            if let Some(d2) = SIDES.iter().position(|z| z == &Pt{x, y}) && dist > 0 {
+            if let Some(d2) = SIDES.iter().position(|z| z == &Pt { x, y })
+                && dist > 0
+            {
                 res[d][d2] = dist;
                 continue;
             }
 
             for ds in 0..4 {
                 if let Some((x2, y2)) = apply_dir(x, y, ds) {
-                    q.push_back((x2, y2, dist+1));
+                    q.push_back((x2, y2, dist + 1));
                 }
             }
         }
@@ -95,9 +98,9 @@ fn solve_mun(mun: &[Vec<u8>]) -> Vec<Vec<usize>> {
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct St {
     dist: Reverse<usize>,
-    x: i64,
-    y: i64,
-    side: usize
+    x: usize,
+    y: usize,
+    side: usize,
 }
 
 fn solve_rec(
@@ -112,9 +115,9 @@ fn solve_rec(
 
     for l in &rooms[&n].rec {
         for &y in l {
-            if !rec_sols.contains_key(&(y, level-1)) {
-                let s = solve_rec(rooms, y, level-1, rec_sols);
-                rec_sols.insert((y, level-1), s);
+            if !rec_sols.contains_key(&(y, level - 1)) {
+                let s = solve_rec(rooms, y, level - 1, rec_sols);
+                rec_sols.insert((y, level - 1), s);
             }
         }
     }
@@ -123,18 +126,23 @@ fn solve_rec(
 
     for d in 0..4 {
         let mut q: BinaryHeap<St> = BinaryHeap::new();
-        let mut bests: Vec<Vec<Vec<usize>>> = vec![vec![vec![usize::MAX; 4]; N as usize]; N as usize];
-        q.push(St { dist: Reverse(0), x: SIDES[d].x, y: SIDES[d].y, side: d });
+        let mut bests: Vec<Vec<Vec<usize>>> = vec![vec![vec![usize::MAX; 4]; N]; N];
+        q.push(St {
+            dist: Reverse(0),
+            x: SIDES[d].x,
+            y: SIDES[d].y,
+            side: d,
+        });
 
         while let Some(st) = q.pop() {
-            if bests[st.x as usize][st.y as usize][st.side] <= st.dist.0 {
+            if bests[st.x][st.y][st.side] <= st.dist.0 {
                 continue;
             }
 
-            bests[st.x as usize][st.y as usize][st.side] = st.dist.0;
+            bests[st.x][st.y][st.side] = st.dist.0;
 
-            let room_name = rooms[&n].rec[st.y as usize][st.x as usize];
-            let crossings = &rec_sols[&(room_name, level-1)][st.side];
+            let room_name = rooms[&n].rec[st.y][st.x];
+            let crossings = &rec_sols[&(room_name, level - 1)][st.side];
 
             if let Some(d2) = SIDES.iter().position(|p| p.x == st.x && p.y == st.y)
                 && d2 != d
@@ -146,9 +154,16 @@ fn solve_rec(
             }
 
             for (ds, &cross) in crossings.iter().enumerate() {
-                if let Some((x2, y2)) = apply_dir(st.x, st.y, ds) && cross < usize::MAX {
+                if let Some((x2, y2)) = apply_dir(st.x, st.y, ds)
+                    && cross < usize::MAX
+                {
                     let newdist = st.dist.0 + cross + 1;
-                    q.push(St { dist: Reverse(newdist), x: x2, y: y2, side: 3-ds });
+                    q.push(St {
+                        dist: Reverse(newdist),
+                        x: x2,
+                        y: y2,
+                        side: 3 - ds,
+                    });
                 }
             }
         }
@@ -164,12 +179,19 @@ fn solve(rooms: &HashMap<u8, Room>) {
     println!("{}", res[0][3]);
 }
 
-const N: i64 = 19;
+const USE_SAMPLE: bool = false;
+const INPUT: (&str, usize) = if USE_SAMPLE {
+    ("sample.txt", 5)
+} else {
+    ("input.txt", 19)
+};
+const N: usize = INPUT.1;
+
 fn main() {
-    let f = read_to_string("input.txt").unwrap();
+    let f = read_to_string(INPUT.0).unwrap();
 
     let rooms = parse_input(&f);
-    assert!(N as usize == rooms[&b'T'].mun.len());
+    assert!(N == rooms[&b'T'].mun.len());
 
     solve(&rooms);
 }
