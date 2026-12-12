@@ -100,15 +100,20 @@ struct St {
     side: usize
 }
 
-fn solve_rec(rooms: &HashMap<u8, Room>, n: u8, level: usize, mun_sols: &HashMap<u8, Vec<Vec<usize>>>, rec_sols: &mut HashMap<(u8, usize), Vec<Vec<usize>>>) -> Vec<Vec<usize>> {
+fn solve_rec(
+    rooms: &HashMap<u8, Room>,
+    n: u8,
+    level: usize,
+    rec_sols: &mut HashMap<(u8, usize), Vec<Vec<usize>>>,
+) -> Vec<Vec<usize>> {
     if level == 0 {
-        return mun_sols[&n].clone();
+        return solve_mun(&rooms[&n].mun);
     }
 
     for l in &rooms[&n].rec {
         for &y in l {
             if !rec_sols.contains_key(&(y, level-1)) {
-                let s = solve_rec(rooms, y, level-1, mun_sols, rec_sols);
+                let s = solve_rec(rooms, y, level-1, rec_sols);
                 rec_sols.insert((y, level-1), s);
             }
         }
@@ -156,29 +161,9 @@ fn solve_rec(rooms: &HashMap<u8, Room>, n: u8, level: usize, mun_sols: &HashMap<
 }
 
 fn solve(rooms: &HashMap<u8, Room>) {
-    let mut mun_sols = HashMap::new();
-
-    for (&name, r) in rooms {
-        // let s = solve_mun(&r.mun);
-        // println!("{}:", *name as char);
-        // for x in 0..4 {
-        //     for y in 0..4 {
-        //         if s[x][y] == usize::MAX {
-        //             print!(" x ");
-        //         } else {
-        //             print!("{:^3}", s[x][y]);
-        //         }
-        //     }
-        //     println!();
-        // }
-        // println!();
-
-        let s = solve_mun(&r.mun);
-        mun_sols.insert(name, s);
-    }
-
     let mut rec_sols = HashMap::new();
-    let res = solve_rec(rooms, b'T', 9, &mun_sols, &mut rec_sols);
+
+    let res = solve_rec(rooms, b'T', 9, &mut rec_sols);
     println!("{}", res[0][3]);
 }
 
