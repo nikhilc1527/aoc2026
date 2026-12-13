@@ -1,3 +1,5 @@
 target/
 dist-newstyle/
 .cabal-store/
+
+input.txt
